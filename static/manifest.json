@@ -1,0 +1,17 @@
+{
+  "name": "2N Mobilité",
+  "short_name": "2N Mobilité",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#102e54",
+  "theme_color": "#102e54",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

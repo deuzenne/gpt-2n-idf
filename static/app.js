@@ -1,0 +1,34 @@
+"use strict";
+const $=id=>document.getElementById(id);
+let rows=[],history=false,serial=0;
+function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n}
+function clean(s){const doc=new DOMParser().parseFromString(String(s),"text/html");return doc.body.textContent||""}
+function render(){
+ const q=$("search").value.toLocaleLowerCase("fr"),mode=$("mode").value,sev=$("severity").value;
+ const matches=rows.filter(r=>(!mode||r.lines.some(l=>l.mode===mode))&&(!sev||r.severity===sev)&&(!q||JSON.stringify(r).toLocaleLowerCase("fr").includes(q)));
+ $("count").textContent=matches.length+" information(s)";
+ const frag=document.createDocumentFragment();
+ matches.forEach(r=>{const a=node("article","");a.dataset.severity=r.severity;
+ for(const l of r.lines)a.append(node("span",[l.mode,l.name].filter(Boolean).join(" "),"line"));
+ a.append(node("small",[r.severity,r.cause].filter(Boolean).join(" · ")),node("h2",clean(r.title)),node("p",clean(r.message),"message"));
+ const stops=r.objects.filter(o=>o.type!=="line").map(o=>o.name).filter(Boolean);
+ if(stops.length)a.append(node("small",stops.join(" · ")));
+ if(r.updated)a.append(node("p","Mise à jour source : "+r.updated));
+ frag.append(a)});
+ $("feed").replaceChildren(frag);
+}
+async function load(){
+ const id=++serial;
+ try{const res=await fetch("/api/traffic?history="+(history?1:0),{cache:"no-store"});if(!res.ok)throw Error();const d=await res.json();if(id!==serial)return;
+ rows=d.incidents;const select=$("mode"),prev=select.value;
+ select.replaceChildren(new Option("Tous les modes",""),...[...new Set(rows.flatMap(r=>r.lines.map(l=>l.mode)).filter(Boolean))].sort().map(m=>new Option(m,m)));select.value=prev;if(select.selectedIndex<0)select.selectedIndex=0;
+ $("status").textContent=d.error?"Source indisponible : "+d.error:d.collecting?"Actualisation en cours":!d.last_success?"En attente de la première collecte":Date.now()/1000-d.last_success>650?"Données anciennes":"Source actualisée";
+ $("fresh").textContent=d.last_success?"Dernière collecte réussie : "+new Date(d.last_success*1000).toLocaleString("fr-FR"):"Aucune donnée validée";
+ $("version").textContent="v"+d.version+" · build "+d.build;render();
+ }catch(e){if(id===serial)$("status").textContent="Serveur indisponible — données non actualisées"}
+}
+$("refresh").onclick=async()=>{const b=$("refresh");b.disabled=true;try{const r=await fetch("/api/refresh",{method:"POST",headers:{"X-2N-Request":"refresh"}});if(!r.ok)throw Error();$("status").textContent="Collecte demandée…";setTimeout(load,1500);setTimeout(load,8000)}catch(e){$("status").textContent="Actualisation refusée"}finally{setTimeout(()=>b.disabled=false,3000)}};
+for(const id of ["active","history"])$(id).onclick=()=>{history=id==="history";$("active").setAttribute("aria-pressed",String(!history));$("history").setAttribute("aria-pressed",String(history));load()};
+for(const id of ["search","mode","severity"])$(id).addEventListener("input",render);
+load();setInterval(load,300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});

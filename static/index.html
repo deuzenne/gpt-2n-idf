@@ -1,0 +1,7 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e54"><title>2N Mobilité</title><link rel="manifest" href="/static/manifest.json"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon.png"><link rel="stylesheet" href="/static/style.css"></head><body><main>
+<header><img src="/static/icon.svg" width="56" height="56" alt=""><div><h1>2N <span>mobilité.</span></h1><p>Île-de-France · Info trafic</p></div><button id="refresh" aria-label="Actualiser">↻</button></header>
+<section class="status" aria-live="polite"><strong id="status">Connexion…</strong><small id="fresh"></small></section>
+<nav><button id="active" aria-pressed="true">En cours</button><button id="history" aria-pressed="false">Historique</button></nav>
+<section class="filters"><input id="search" type="search" placeholder="Ligne, station, incident…" aria-label="Recherche"><select id="mode" aria-label="Mode de transport"><option value="">Tous les modes</option></select><select id="severity" aria-label="Gravité"><option value="">Toutes gravités</option><option>BLOQUANTE</option><option>PERTURBEE</option><option>INFORMATION</option></select></section>
+<p id="count"></p><section id="feed" aria-live="polite"></section><footer>Source : Île-de-France Mobilités · <span id="version"></span></footer>
+</main><script src="/static/app.js" defer></script></body></html>

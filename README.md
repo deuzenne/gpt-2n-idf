@@ -1,1 +1,22 @@
-# gpt-2n-idf
+# 2N Mobilité — v0.1.0 (build 0001)
+
+Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
+
+## Installation VPS2
+Préparer DNS idf.deuzenne.net vers VPS2 et autorisation Authelia2 pour cet hôte. Vérifier entrypoint websecure, resolver le et réseau web. Exécuter avec un compte habilité Docker/root :
+```sh
+git clone https://github.com/deuzenne/gpt-2n-idf.git /srv/homelab/2n-idf
+cp /srv/homelab/2n-idf/.env.example /srv/homelab/2n-idf/.env
+chmod 600 /srv/homelab/2n-idf/.env
+```
+Renseigner localement PRIM_API_KEY et PRIM_URL (URL exacte du produit Bulk depuis le portail PRIM ; ne pas publier la clé). Puis :
+```sh
+sudo bash /srv/homelab/2n-idf/deploy.sh
+```
+Pour mise à jour : git -C /srv/homelab/2n-idf pull --ff-only puis le même script. Les données persistent dans /srv/datalab/2n-idf.
+
+## Tests
+pip install -r requirements.txt ; python -m unittest discover -s tests
+Le modèle JSON repose sur le mapping public PRIM. Validation réelle avec une clé requise. L'historique conserve le dernier état de chaque incident disparu du flux, pas toutes les révisions. Les lignes sont identifiées par le flux ; couleurs officielles, pictogrammes et référentiel complet restent à intégrer. L'icône SVG est une déclinaison provisoire ; remplacer par le PNG choisi pour Apple.
+## Roadmap
+v0.2 : favoris, matrice horaire et zones, Web Push iPhone et Mac, anti-spam. v1.0 : Raccourcis, briefing et statistiques. Pas de mode trajet.

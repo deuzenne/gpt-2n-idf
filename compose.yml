@@ -1,0 +1,31 @@
+services:
+  mobility:
+    container_name: 2n-idf
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - /srv/datalab/2n-idf:/data
+    networks: [web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: web
+      traefik.http.routers.idf.rule: Host(`idf.deuzenne.net`)
+      traefik.http.routers.idf.entrypoints: websecure
+      traefik.http.routers.idf.tls.certresolver: le
+      traefik.http.routers.idf.middlewares: authelia2@file
+      traefik.http.services.idf.loadbalancer.server.port: "8080"
+networks:
+  web:
+    external: true
