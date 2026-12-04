@@ -1,4 +1,4 @@
-# 2N Mobilité — v0.1.2 (build 0003)
+# 2N Mobilité — v0.1.3 (build 0004)
 
 Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
 
@@ -20,3 +20,6 @@ pip install -r requirements.txt ; python -m unittest discover -s tests
 Le modèle JSON repose sur le mapping public PRIM. Validation réelle avec une clé requise. L'historique conserve le dernier état de chaque incident disparu du flux, pas toutes les révisions. Les lignes sont identifiées par le flux ; couleurs officielles, pictogrammes et référentiel complet restent à intégrer. L'icône SVG est une déclinaison provisoire ; remplacer par le PNG choisi pour Apple.
 ## Roadmap
 v0.2 : favoris, matrice horaire et zones, Web Push iPhone et Mac, anti-spam. v1.0 : Raccourcis, briefing et statistiques. Pas de mode trajet.
+
+## Permissions Docker
+L'image normalise les droits de lecture du code et des fichiers statiques, même si le checkout Git a été créé sous umask 0077. Une vérification au build s'exécute avec UID/GID 10001. Aucun changement de droits du fichier .env ou du volume persistant.
