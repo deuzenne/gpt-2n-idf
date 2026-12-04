@@ -59,13 +59,13 @@ def refresh():
     try:
         if time.monotonic()-last_attempt<30 and last_attempt: return "Collecte récente"
         last_attempt=time.monotonic()
-        url=os.getenv("PRIM_URL","").strip()
+        url=os.getenv("PRIM_URL","").strip() or "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk"
         key=os.getenv("PRIM_API_KEY","").strip()
-        if not key or not url: raise ValueError("Configurer PRIM_URL et PRIM_API_KEY")
+        if not key: raise ValueError("Configurer PRIM_API_KEY")
         parsed=urlparse(url)
         if parsed.scheme!="https" or parsed.hostname!="prim.iledefrance-mobilites.fr" or parsed.username or parsed.password or parsed.port not in (None,443):
             raise ValueError("URL PRIM invalide")
-        with requests.get(url,headers={"apikey":key,"Accept":"application/json"},timeout=(5,25),allow_redirects=False,stream=True) as response:
+        with requests.get(url,headers={"apiKey":key,"Accept":"application/json"},timeout=(5,25),allow_redirects=False,stream=True) as response:
             if response.status_code!=200: raise ValueError("PRIM HTTP "+str(response.status_code))
             chunks=bytearray()
             for chunk in response.iter_content(65536):
@@ -118,7 +118,7 @@ def traffic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
         records=c.execute("SELECT * FROM incidents WHERE active=? ORDER BY last_seen DESC LIMIT 3000",(0 if history else 1,)).fetchall()
-    return jsonify(version=VERSION,build="0001",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+    return jsonify(version=VERSION,build="0002",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
 @app.post("/api/refresh")
 def manual():
     if request.headers.get("Origin")!="https://idf.deuzenne.net" and not (os.getenv("DEV")=="1" and request.headers.get("Origin")==request.host_url.rstrip("/")): abort(403)
