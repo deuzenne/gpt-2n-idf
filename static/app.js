@@ -3,6 +3,46 @@ const $=id=>document.getElementById(id);
 let rows=[],history=false,serial=0;
 function node(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n}
 function clean(s){const doc=new DOMParser().parseFromString(String(s),"text/html");return doc.body.textContent||""}
+function eventText(r){
+ const names=[...new Set(r.lines.map(l=>[l.mode,l.name].filter(Boolean).join(" ")).filter(Boolean))];
+ const title=clean(r.title).trim(),message=clean(r.message).trim();
+ return [names.length?(names.length===1?"Ligne : ":"Lignes : ")+names.join(", "):"",title,message===title?"":message].filter(Boolean).join("\n\n");
+}
+function copyButton(r){
+ const button=node("button","Copier","event-copy");
+ button.type="button";
+ button.setAttribute("aria-label","Copier cet événement et ses lignes");
+ let timer;
+ button.onclick=async()=>{
+  const text=eventText(r);
+  let copied=false;
+  try{
+   if(!navigator.clipboard)throw Error();
+   await navigator.clipboard.writeText(text);
+   copied=true;
+  }catch(e){
+   // Older iOS/PWA: select the plain text, try legacy copy, keep a
+   // selectable field only if automatic clipboard access is refused.
+   const field=document.createElement("textarea");
+   field.className="event-copy-fallback";
+   field.readOnly=true;
+   field.value=text;
+   field.setAttribute("aria-label","Texte de l’événement à copier manuellement");
+   button.parentElement.querySelector(".event-copy-fallback")?.remove();
+   button.after(field);
+   field.focus();
+   field.select();
+   field.setSelectionRange(0,field.value.length);
+   try{copied=document.execCommand("copy")}catch(_){}
+   if(copied)field.remove();
+  }
+  clearTimeout(timer);
+  button.textContent=copied?"✓ Copié":"Texte sélectionné — copier";
+  button.setAttribute("aria-label",copied?"Événement copié":"Copier cet événement et ses lignes");
+  timer=setTimeout(()=>{button.textContent="Copier";button.setAttribute("aria-label","Copier cet événement et ses lignes")},2200);
+ };
+ return button;
+}
 function render(){
  const q=$("search").value.toLocaleLowerCase("fr"),mode=$("mode").value,sev=$("severity").value;
  const matches=rows.filter(r=>(!mode||r.lines.some(l=>l.mode===mode))&&(!sev||r.severity===sev)&&(!q||JSON.stringify(r).toLocaleLowerCase("fr").includes(q)));
@@ -14,6 +54,7 @@ function render(){
  const stops=r.objects.filter(o=>o.type!=="line").map(o=>o.name).filter(Boolean);
  if(stops.length)a.append(node("small",stops.join(" · ")));
  if(r.updated)a.append(node("p","Mise à jour source : "+r.updated));
+ const actions=node("div","","event-actions");actions.append(copyButton(r));a.append(actions);
  frag.append(a)});
  $("feed").replaceChildren(frag);
 }
