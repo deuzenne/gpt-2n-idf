@@ -1,4 +1,4 @@
-# 2N Mobilité — v0.1.3 (build 0004)
+# 2N Mobilité — v0.1.4 (build 0005)
 
 Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
 
@@ -23,3 +23,6 @@ v0.2 : favoris, matrice horaire et zones, Web Push iPhone et Mac, anti-spam. v1.
 
 ## Permissions Docker
 L'image normalise les droits de lecture du code et des fichiers statiques, même si le checkout Git a été créé sous umask 0077. Une vérification au build s'exécute avec UID/GID 10001. Aucun changement de droits du fichier .env ou du volume persistant.
+
+## Diagnostic PRIM
+Depuis l'interface, ouvrir Diagnostic PRIM puis Copier le diagnostic. Ce rapport en mémoire utilise la dernière collecte normale (pas de requête supplémentaire), indique le statut HTTP, les clés racine, les types, les tailles et un extrait borné. Aucun en-tête d'authentification, aucune clé API, aucune écriture du rapport sur disque. Si aucun échantillon n'est disponible, actualiser le trafic puis relire. Le diagnostic reste derrière Authelia.

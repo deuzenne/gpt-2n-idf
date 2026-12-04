@@ -12,6 +12,7 @@ DB = Path(os.getenv("DATA_DIR", "./data")) / "traffic.sqlite3"
 PARIS = ZoneInfo("Europe/Paris")
 lock = threading.Lock()
 last_attempt = 0
+last_diagnostic = None
 log = logging.getLogger("mobility")
 
 def db():
@@ -53,12 +54,59 @@ def normalize(data):
         result.append({"id":ident,"title":str(d.get("title") or "Information trafic"),"message":str(d.get("message") or ""),"severity":str(d.get("severity") or "INFORMATION"),"cause":str(d.get("cause") or ""),"updated":str(d.get("lastUpdate") or ""),"periods":d.get("applicationPeriods") or [],"objects":[{"id":o.get("id"),"name":o.get("name"),"type":o.get("type")} for o in related],"lines":[{"id":o.get("id"),"name":lines[str(o["id"])].get("shortName") or lines[str(o["id"])].get("name"),"mode":lines[str(o["id"])].get("mode")} for o in related if str(o.get("id")) in lines]})
     return result
 
+def diagnostic_sample(value, depth=0):
+    """Bounded sample: retain mapping keys and representative nested records."""
+    if depth >= 9:
+        return {"type": type(value).__name__, "count": len(value)} if isinstance(value, (dict, list)) else str(value)[:300]
+    if isinstance(value, dict):
+        limit = 30 if depth == 0 else 8
+        sample = {}
+        for k, v in list(value.items())[:limit]:
+            name = str(k)[:200]
+            if any(word in name.lower().replace("_", "").replace("-", "") for word in ("apikey", "authorization", "password", "secret", "token", "cookie", "credential")):
+                sample[name] = "[masqué]"
+            else:
+                sample[name] = diagnostic_sample(v, depth+1)
+        if len(value) > limit:
+            sample["__diagnostic_omitted_keys__"] = len(value)-limit
+        return sample
+    if isinstance(value, list):
+        return [diagnostic_sample(v, depth+1) for v in value[:2]]
+    if isinstance(value, str):
+        return value[:700] + ("…" if len(value)>700 else "")
+    return value
+
+
+def diagnostic_report(data, status, content_type, size, key):
+    structure = []
+    if isinstance(data, dict):
+        for k, v in list(data.items())[:50]:
+            structure.append({"key": str(k)[:200], "type": type(v).__name__,
+                              "count": len(v) if isinstance(v, (dict, list)) else None})
+    report = {"timestamp": datetime.now(PARIS).isoformat(),
+              "http": status, "content_type": content_type[:100], "bytes": size,
+              "root_type": type(data).__name__, "structure": structure}
+    sample = diagnostic_sample(data)
+    # Keep valid JSON even when the response is very large.
+    excerpt = json.dumps(sample, ensure_ascii=False, indent=2)
+    if len(excerpt) > 16000 and isinstance(sample, dict):
+        excerpt = json.dumps({k: diagnostic_sample(v, 5) for k,v in sample.items()}, ensure_ascii=False, indent=2)
+    report["sample"] = excerpt[:16000]
+    report["sample_truncated"] = len(excerpt)>16000
+    output = json.dumps(report, ensure_ascii=False, indent=2)
+    if key:
+        output = output.replace(key, "[masqué]")
+        output = output.replace(json.dumps(key, ensure_ascii=False)[1:-1], "[masqué]")
+    return output
+
+
 def refresh():
-    global last_attempt
+    global last_attempt, last_diagnostic
     if not lock.acquire(False): return "Collecte déjà en cours"
     try:
         if time.monotonic()-last_attempt<30 and last_attempt: return "Collecte récente"
         last_attempt=time.monotonic()
+        last_diagnostic = None
         url=os.getenv("PRIM_URL","").strip() or "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk/disruptions/v2"
         if url.rstrip("/") == "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk":
             url = "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk/disruptions/v2"
@@ -68,12 +116,18 @@ def refresh():
         if parsed.scheme!="https" or parsed.hostname!="prim.iledefrance-mobilites.fr" or parsed.username or parsed.password or parsed.port not in (None,443):
             raise ValueError("URL PRIM invalide")
         with requests.get(url,headers={"apiKey":key,"Accept":"application/json"},timeout=(5,25),allow_redirects=False,stream=True) as response:
-            if response.status_code!=200: raise ValueError("PRIM HTTP "+str(response.status_code))
+            status = response.status_code
+            content_type = response.headers.get("Content-Type","")
+            if status!=200:
+                last_diagnostic = json.dumps({"timestamp":datetime.now(PARIS).isoformat(),"http":status,"content_type":content_type[:100],"message":"Réponse HTTP non valide; corps non conservé."},ensure_ascii=False,indent=2).replace(key,"[masqué]")
+                raise ValueError("PRIM HTTP "+str(status))
             chunks=bytearray()
             for chunk in response.iter_content(65536):
                 chunks.extend(chunk)
                 if len(chunks)>20_000_000: raise ValueError("Réponse PRIM trop volumineuse")
-        rows=normalize(json.loads(chunks))
+        data = json.loads(chunks)
+        last_diagnostic = diagnostic_report(data, status, content_type, len(chunks), key)
+        rows=normalize(data)
         now=int(time.time())
         with db() as c:
             c.execute("UPDATE incidents SET active=0 WHERE active=1")
@@ -120,7 +174,22 @@ def traffic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
         records=c.execute("SELECT * FROM incidents WHERE active=? ORDER BY last_seen DESC LIMIT 3000",(0 if history else 1,)).fetchall()
-    return jsonify(version=VERSION,build="0004",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+    return jsonify(version=VERSION,build="0005",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+@app.get("/api/diagnostic/prim")
+def prim_diagnostic():
+    # Protected by the same Authelia router as the rest of the app.
+    # No outbound request, no full payload, no database persistence.
+    with db() as c:
+        m=dict(c.execute("SELECT key,value FROM meta").fetchall())
+    snapshot=last_diagnostic
+    result="2N Mobilité v"+VERSION+" · build 0005\n"
+    result+="Collecte en cours : "+("oui" if lock.locked() else "non")+"\n"
+    result+="Erreur de collecte : "+(m.get("error") or "aucune")+"\n"
+    result+=snapshot or "Aucun échantillon JSON disponible. Actualiser le trafic et réessayer."
+    key=os.getenv("PRIM_API_KEY","").strip()
+    if key: result=result.replace(key,"[masqué]")
+    return jsonify(available=snapshot is not None,collecting=lock.locked(),report=result)
+
 @app.post("/api/refresh")
 def manual():
     if request.headers.get("Origin")!="https://idf.deuzenne.net" and not (os.getenv("DEV")=="1" and request.headers.get("Origin")==request.host_url.rstrip("/")): abort(403)

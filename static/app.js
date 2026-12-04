@@ -32,3 +32,31 @@ for(const id of ["active","history"])$(id).onclick=()=>{history=id==="history";$
 for(const id of ["search","mode","severity"])$(id).addEventListener("input",render);
 load();setInterval(load,300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+
+async function readDiagnostic(){
+ const b=$("diag-read"),out=$("diag-report"),copy=$("diag-copy");
+ b.disabled=true;copy.disabled=true;
+ $("diag-status").textContent="Lecture du dernier échantillon…";
+ try{
+  const res=await fetch("/api/diagnostic/prim",{cache:"no-store"});
+  if(!res.ok)throw Error();
+  const d=await res.json();
+  out.value=d.report;copy.disabled=!out.value;
+  $("diag-status").textContent=d.available?"Rapport prêt à copier.":d.collecting?"Collecte en cours. Réessayer dans quelques instants.":"Pas encore d’échantillon. Utiliser Refresh puis relire.";
+ }catch(e){out.value="";$("diag-status").textContent="Diagnostic indisponible. Recharge la page."}
+ finally{b.disabled=false}
+}
+$("diag-read").onclick=readDiagnostic;
+$("diagnostic").addEventListener("toggle",()=>{if($("diagnostic").open)readDiagnostic()});
+$("diag-copy").onclick=async()=>{
+ const out=$("diag-report");
+ try{
+  if(!navigator.clipboard)throw Error();
+  await navigator.clipboard.writeText(out.value);
+  $("diag-status").textContent="Diagnostic copié. Tu peux le coller dans ChatGPT.";
+ }catch(e){
+  out.focus();out.select();out.setSelectionRange(0,out.value.length);
+  try{if(document.execCommand("copy")){$("diag-status").textContent="Diagnostic copié.";return}}catch(_){}
+  $("diag-status").textContent="Texte sélectionné. Utilise Copier dans le menu iOS.";
+ }
+};
