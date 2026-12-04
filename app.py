@@ -59,7 +59,9 @@ def refresh():
     try:
         if time.monotonic()-last_attempt<30 and last_attempt: return "Collecte récente"
         last_attempt=time.monotonic()
-        url=os.getenv("PRIM_URL","").strip() or "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk"
+        url=os.getenv("PRIM_URL","").strip() or "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk/disruptions/v2"
+        if url.rstrip("/") == "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk":
+            url = "https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk/disruptions/v2"
         key=os.getenv("PRIM_API_KEY","").strip()
         if not key: raise ValueError("Configurer PRIM_API_KEY")
         parsed=urlparse(url)
@@ -118,7 +120,7 @@ def traffic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
         records=c.execute("SELECT * FROM incidents WHERE active=? ORDER BY last_seen DESC LIMIT 3000",(0 if history else 1,)).fetchall()
-    return jsonify(version=VERSION,build="0002",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+    return jsonify(version=VERSION,build="0003",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
 @app.post("/api/refresh")
 def manual():
     if request.headers.get("Origin")!="https://idf.deuzenne.net" and not (os.getenv("DEV")=="1" and request.headers.get("Origin")==request.host_url.rstrip("/")): abort(403)

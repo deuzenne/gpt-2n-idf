@@ -1,4 +1,4 @@
-# 2N Mobilité — v0.1.1 (build 0002)
+# 2N Mobilité — v0.1.2 (build 0003)
 
 Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
 
@@ -9,7 +9,7 @@ git clone https://github.com/deuzenne/gpt-2n-idf.git /srv/homelab/2n-idf
 cp /srv/homelab/2n-idf/.env.example /srv/homelab/2n-idf/.env
 chmod 600 /srv/homelab/2n-idf/.env
 ```
-Renseigner localement PRIM_API_KEY (ne pas publier la clé). PRIM_URL est facultative : par défaut https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk. Une valeur vide utilise également cette URL. Puis :
+Renseigner localement PRIM_API_KEY (ne pas publier la clé). PRIM_URL est facultative : par défaut https://prim.iledefrance-mobilites.fr/marketplace/disruptions_bulk/disruptions/v2. Une valeur vide utilise également cette URL. L’ancien chemin de base seul est automatiquement converti vers /disruptions/v2. Puis :
 ```sh
 sudo bash /srv/homelab/2n-idf/deploy.sh
 ```
