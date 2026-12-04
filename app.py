@@ -225,7 +225,7 @@ def traffic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
         records=c.execute("SELECT * FROM incidents WHERE active=? ORDER BY last_seen DESC LIMIT 3000",(0 if history else 1,)).fetchall()
-    return jsonify(version=VERSION,build="0007",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+    return jsonify(version=VERSION,build="0008",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
 @app.get("/api/diagnostic/prim")
 def prim_diagnostic():
     # Protected by the same Authelia router as the rest of the app.
@@ -233,7 +233,7 @@ def prim_diagnostic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
     snapshot=last_diagnostic
-    result="2N Mobilité v"+VERSION+" · build 0007\n"
+    result="2N Mobilité v"+VERSION+" · build 0008\n"
     result+="Collecte en cours : "+("oui" if lock.locked() else "non")+"\n"
     result+="Erreur de collecte : "+(m.get("error") or "aucune")+"\n"
     result+=snapshot or "Aucun échantillon JSON disponible. Actualiser le trafic et réessayer."

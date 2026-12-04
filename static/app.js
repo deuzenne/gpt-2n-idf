@@ -8,9 +8,26 @@ function eventText(r){
  const title=clean(r.title).trim(),message=clean(r.message).trim();
  return [names.length?(names.length===1?"Ligne : ":"Lignes : ")+names.join(", "):"",title,message===title?"":message].filter(Boolean).join("\n\n");
 }
+function copyIcon(copied=false){
+ const ns="http://www.w3.org/2000/svg";
+ const svg=document.createElementNS(ns,"svg");
+ for(const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"20",height:"20",fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true",focusable:"false"}))svg.setAttribute(k,v);
+ const shapes=copied?[["path",{d:"m5 12 4 4L19 6"}]]:[
+  ["rect",{x:"8",y:"8",width:"13",height:"13",rx:"2"}],
+  ["path",{d:"M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"}]
+ ];
+ for(const [tag,attrs] of shapes){
+  const element=document.createElementNS(ns,tag);
+  for(const [k,v] of Object.entries(attrs))element.setAttribute(k,v);
+  svg.append(element);
+ }
+ return svg;
+}
 function copyButton(r){
- const button=node("button","Copier","event-copy");
+ const button=node("button","","event-copy");
  button.type="button";
+ button.append(copyIcon());
+ button.title="Copier";
  button.setAttribute("aria-label","Copier cet événement et ses lignes");
  let timer;
  button.onclick=async()=>{
@@ -28,8 +45,9 @@ function copyButton(r){
    field.readOnly=true;
    field.value=text;
    field.setAttribute("aria-label","Texte de l’événement à copier manuellement");
-   button.parentElement.querySelector(".event-copy-fallback")?.remove();
-   button.after(field);
+   const titleRow=button.parentElement;
+   titleRow.parentElement.querySelector(".event-copy-fallback")?.remove();
+   titleRow.after(field);
    field.focus();
    field.select();
    field.setSelectionRange(0,field.value.length);
@@ -37,9 +55,11 @@ function copyButton(r){
    if(copied)field.remove();
   }
   clearTimeout(timer);
-  button.textContent=copied?"✓ Copié":"Texte sélectionné — copier";
-  button.setAttribute("aria-label",copied?"Événement copié":"Copier cet événement et ses lignes");
-  timer=setTimeout(()=>{button.textContent="Copier";button.setAttribute("aria-label","Copier cet événement et ses lignes")},2200);
+  button.replaceChildren(copyIcon(copied));
+  button.classList.toggle("is-copied",copied);
+  button.title=copied?"Copié":"Copier";
+  button.setAttribute("aria-label",copied?"Événement copié":"Texte sélectionné : utiliser Copier dans le menu");
+  timer=setTimeout(()=>{button.replaceChildren(copyIcon());button.classList.remove("is-copied");button.title="Copier";button.setAttribute("aria-label","Copier cet événement et ses lignes")},2200);
  };
  return button;
 }
@@ -50,11 +70,12 @@ function render(){
  const frag=document.createDocumentFragment();
  matches.forEach(r=>{const a=node("article","");a.dataset.severity=r.severity;
  for(const l of r.lines)a.append(node("span",[l.mode,l.name].filter(Boolean).join(" "),"line"));
- a.append(node("small",[r.severity,r.cause].filter(Boolean).join(" · ")),node("h2",clean(r.title)),node("p",clean(r.message),"message"));
+ const titleRow=node("div","","event-title");
+ titleRow.append(node("h2",clean(r.title)),copyButton(r));
+ a.append(node("small",[r.severity,r.cause].filter(Boolean).join(" · ")),titleRow,node("p",clean(r.message),"message"));
  const stops=r.objects.filter(o=>o.type!=="line").map(o=>o.name).filter(Boolean);
  if(stops.length)a.append(node("small",stops.join(" · ")));
  if(r.updated)a.append(node("p","Mise à jour source : "+r.updated));
- const actions=node("div","","event-actions");actions.append(copyButton(r));a.append(actions);
  frag.append(a)});
  $("feed").replaceChildren(frag);
 }
