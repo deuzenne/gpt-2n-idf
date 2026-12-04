@@ -1,4 +1,4 @@
-# 2N Mobilité — v0.1.7 (build 0008)
+# 2N Mobilité — v0.1.8 (build 0009)
 
 Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
 
@@ -28,4 +28,4 @@ L'image normalise les droits de lecture du code et des fichiers statiques, même
 Depuis l'interface, ouvrir Diagnostic PRIM puis Copier le diagnostic. Ce rapport en mémoire utilise la dernière collecte normale (pas de requête supplémentaire), indique le statut HTTP, les clés racine, les types, les tailles et un extrait borné. Aucun en-tête d'authentification, aucune clé API, aucune écriture du rapport sur disque. Si aucun échantillon n'est disponible, actualiser le trafic puis relire. Le diagnostic reste derrière Authelia.
 
 ## Copier un événement
-Chaque carte, dans le fil ou l'historique, dispose d'une icône Copier (deux feuilles superposées) alignée à droite du titre, sans ligne supplémentaire. Le texte brut contient les lignes associées, le titre et le message sans balises HTML, sans URL ni données techniques ajoutées. En cas de refus du presse-papiers, une sélection manuelle reste disponible. L'optimisation du healthcheck est reportée à v0.1.8.
+Chaque carte, dans le fil ou l'historique, dispose d'une icône Copier (deux feuilles superposées) alignée à droite de la première ligne (badges des lignes et gravité/cause), sans ligne supplémentaire. Le texte brut contient les lignes associées, le titre et le message sans balises HTML, sans URL ni données techniques ajoutées. En cas de refus du presse-papiers, une sélection manuelle reste disponible. L'optimisation du healthcheck est reportée à v0.1.9.
