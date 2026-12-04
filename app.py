@@ -32,27 +32,78 @@ def meta(c, key, value):
 
 def parse_rows(value, name):
     if isinstance(value, dict):
+        if any(not isinstance(v, dict) for v in value.values()):
+            raise ValueError("Format PRIM inattendu: "+name)
         value = [dict(v, id=v.get("id", k)) for k,v in value.items()]
     if not isinstance(value,list) or any(not isinstance(x,dict) for x in value):
         raise ValueError("Format PRIM inattendu: "+name)
     return value
 
+
 def normalize(data):
-    if not isinstance(data,dict) or not all(k in data for k in ("disruptions","impactedObjects","lines")):
+    if not isinstance(data,dict) or not all(k in data for k in ("disruptions","lines")):
         raise ValueError("Réponse PRIM non reconnue")
-    lines={str(x["id"]):x for x in parse_rows(data["lines"],"lines") if "id" in x}
-    objects={}
-    for o in parse_rows(data["impactedObjects"],"impactedObjects"):
-        ids=o.get("disruptionIds",[])
-        if not isinstance(ids,list): raise ValueError("disruptionIds")
-        for d in ids:
-            objects.setdefault(str(d),[]).append(o)
-    result=[]
-    for d in parse_rows(data["disruptions"],"disruptions"):
-        ident=str(d["id"])
-        related=objects.get(ident,[])
-        result.append({"id":ident,"title":str(d.get("title") or "Information trafic"),"message":str(d.get("message") or ""),"severity":str(d.get("severity") or "INFORMATION"),"cause":str(d.get("cause") or ""),"updated":str(d.get("lastUpdate") or ""),"periods":d.get("applicationPeriods") or [],"objects":[{"id":o.get("id"),"name":o.get("name"),"type":o.get("type")} for o in related],"lines":[{"id":o.get("id"),"name":lines[str(o["id"])].get("shortName") or lines[str(o["id"])].get("name"),"mode":lines[str(o["id"])].get("mode")} for o in related if str(o.get("id")) in lines]})
+    disruptions = parse_rows(data["disruptions"], "disruptions")
+    line_rows = parse_rows(data["lines"], "lines")
+    lines = {str(x["id"]): x for x in line_rows if x.get("id")}
+    objects_by_disruption = {}
+    lines_by_disruption = {}
+
+    def associate(o, parent_id=None):
+        ids = o.get("disruptionIds", [])
+        if not isinstance(ids, list):
+            raise ValueError("Format PRIM inattendu: disruptionIds")
+        obj_id = o.get("id")
+        obj_type = o.get("type")
+        # A stop-level disruption still belongs to the enclosing line.
+        line_id = parent_id
+        if line_id is None and obj_id is not None and str(obj_id) in lines:
+            line_id = str(obj_id)
+        obj = {"id": obj_id, "name": o.get("name"), "type": obj_type}
+        for disruption_id in ids:
+            ident = str(disruption_id)
+            object_key = (str(obj_type), str(obj_id), str(o.get("name")) if obj_id is None else "")
+            objects_by_disruption.setdefault(ident, {})[object_key] = obj
+            if line_id is not None and line_id in lines:
+                line = lines[line_id]
+                lines_by_disruption.setdefault(ident, {})[line_id] = {
+                    "id": line_id,
+                    "name": line.get("shortName") or line.get("name") or line_id,
+                    "mode": line.get("mode"),
+                    "networkId": line.get("networkId")
+                }
+
+    # PRIM v2: impactedObjects nested under each line. Keep compatibility
+    # with the earlier flat structure when it is explicitly provided.
+    if disruptions and line_rows and "impactedObjects" not in data and not any("impactedObjects" in line for line in line_rows):
+        raise ValueError("Format PRIM inattendu: lines.impactedObjects")
+    for line in line_rows:
+        if not line.get("id"):
+            raise ValueError("Format PRIM inattendu: line.id")
+        for obj in parse_rows(line.get("impactedObjects", []), "lines.impactedObjects"):
+            associate(obj, str(line["id"]))
+    if "impactedObjects" in data:
+        for obj in parse_rows(data["impactedObjects"], "impactedObjects"):
+            associate(obj)
+
+    result = []
+    for d in disruptions:
+        if not d.get("id"):
+            raise ValueError("Format PRIM inattendu: disruption.id")
+        ident = str(d["id"])
+        result.append({
+            "id": ident,
+            "title": str(d.get("title") or "Information trafic"),
+            "message": str(d.get("message") or d.get("shortMessage") or ""),
+            "severity": str(d.get("severity") or "INFORMATION"),
+            "cause": str(d.get("cause") or ""),
+            "updated": str(d.get("lastUpdate") or ""),
+            "periods": d.get("applicationPeriods") or [],
+            "objects": list(objects_by_disruption.get(ident, {}).values()),
+            "lines": list(lines_by_disruption.get(ident, {}).values())
+        })
     return result
+
 
 def diagnostic_sample(value, depth=0):
     """Bounded sample: retain mapping keys and representative nested records."""
@@ -174,7 +225,7 @@ def traffic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
         records=c.execute("SELECT * FROM incidents WHERE active=? ORDER BY last_seen DESC LIMIT 3000",(0 if history else 1,)).fetchall()
-    return jsonify(version=VERSION,build="0005",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
+    return jsonify(version=VERSION,build="0006",last_success=int(m.get("success",0)),error=m.get("error",""),collecting=lock.locked(),incidents=[dict(json.loads(r["payload"]),first_seen=r["first_seen"],last_seen=r["last_seen"],active=bool(r["active"])) for r in records])
 @app.get("/api/diagnostic/prim")
 def prim_diagnostic():
     # Protected by the same Authelia router as the rest of the app.
@@ -182,7 +233,7 @@ def prim_diagnostic():
     with db() as c:
         m=dict(c.execute("SELECT key,value FROM meta").fetchall())
     snapshot=last_diagnostic
-    result="2N Mobilité v"+VERSION+" · build 0005\n"
+    result="2N Mobilité v"+VERSION+" · build 0006\n"
     result+="Collecte en cours : "+("oui" if lock.locked() else "non")+"\n"
     result+="Erreur de collecte : "+(m.get("error") or "aucune")+"\n"
     result+=snapshot or "Aucun échantillon JSON disponible. Actualiser le trafic et réessayer."

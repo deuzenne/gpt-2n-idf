@@ -1,4 +1,4 @@
-# 2N Mobilité — v0.1.4 (build 0005)
+# 2N Mobilité — v0.1.5 (build 0006)
 
 Première version du socle : fil PRIM, collecte 300 s, actualisation manuelle limitée, recherche, modes, gravité, historique SQLite, PWA responsive. Aucun mode trajet. Source IDFM, [documentation](https://prim.iledefrance-mobilites.fr/fr/apis/idfm-disruptions_bulk).
 
@@ -17,7 +17,7 @@ Pour mise à jour : git -C /srv/homelab/2n-idf pull --ff-only puis le même scri
 
 ## Tests
 pip install -r requirements.txt ; python -m unittest discover -s tests
-Le modèle JSON repose sur le mapping public PRIM. Validation réelle avec une clé requise. L'historique conserve le dernier état de chaque incident disparu du flux, pas toutes les révisions. Les lignes sont identifiées par le flux ; couleurs officielles, pictogrammes et référentiel complet restent à intégrer. L'icône SVG est une déclinaison provisoire ; remplacer par le PNG choisi pour Apple.
+Le modèle JSON PRIM v2 est fondé sur la réponse réelle du 4 décembre 2026 : disruptions, lines[].impactedObjects[].disruptionIds et lastUpdatedDate. Le mapping relie aussi les perturbations d'arrêt à leur ligne parente et déduplique les associations. Validation complète en production encore requise. L'historique conserve le dernier état de chaque incident disparu du flux, pas toutes les révisions. Les lignes sont identifiées par le flux ; couleurs officielles, pictogrammes et référentiel complet restent à intégrer. L'icône SVG est une déclinaison provisoire ; remplacer par le PNG choisi pour Apple.
 ## Roadmap
 v0.2 : favoris, matrice horaire et zones, Web Push iPhone et Mac, anti-spam. v1.0 : Raccourcis, briefing et statistiques. Pas de mode trajet.
 
